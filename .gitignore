@@ -1,0 +1,8 @@
+node_modules/
+ios/
+android/
+dist/
+build/
+.DS_Store
+*.ipa
+*.xcarchive

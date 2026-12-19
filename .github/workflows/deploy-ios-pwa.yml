@@ -1,0 +1,114 @@
+name: Deploy iOS Web App & Install Profile
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy-ios-web-app:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate One-Tap iOS Configuration Profile (.mobileconfig)
+        run: |
+          python3 - << 'PYEOF'
+          import base64, os, uuid
+          owner = os.environ["GITHUB_REPOSITORY_OWNER"]
+          repo = os.environ["GITHUB_REPOSITORY"].split("/")[-1]
+          app_url = f"https://{owner}.github.io/{repo}/"
+          with open("www/apple-touch-icon.png", "rb") as f:
+              icon_b64 = base64.b64encode(f.read()).decode("ascii")
+          profile_uuid = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{owner}.{repo}.profile")).upper()
+          webclip_uuid = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{owner}.{repo}.webclip")).upper()
+          mobileconfig = f'''<?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>PayloadContent</key>
+              <array>
+                  <dict>
+                      <key>FullScreen</key>
+                      <true/>
+                      <key>Icon</key>
+                      <data>{icon_b64}</data>
+                      <key>IgnoreManifestScope</key>
+                      <false/>
+                      <key>IsRemovable</key>
+                      <true/>
+                      <key>Label</key>
+                      <string>Y7 Math T1</string>
+                      <key>PayloadDescription</key>
+                      <string>Installs Smart School Year 7 Term 1 Math App on iPhone/iPad</string>
+                      <key>PayloadDisplayName</key>
+                      <string>Year 7 Term 1 Math</string>
+                      <key>PayloadIdentifier</key>
+                      <string>com.smartschool.year7.term1.math.webclip</string>
+                      <key>PayloadType</key>
+                      <string>com.apple.webClip.managed</string>
+                      <key>PayloadUUID</key>
+                      <string>{webclip_uuid}</string>
+                      <key>PayloadVersion</key>
+                      <integer>1</integer>
+                      <key>Precomposed</key>
+                      <true/>
+                      <key>URL</key>
+                      <string>{app_url}</string>
+                  </dict>
+              </array>
+              <key>PayloadDescription</key>
+              <string>Smart School — Year 7 Term 1 Mathematics Offline App (Mr. Hisham Elmasry)</string>
+              <key>PayloadDisplayName</key>
+              <string>Year 7 Term 1 Math (Smart School)</string>
+              <key>PayloadIdentifier</key>
+              <string>com.smartschool.year7.term1.math.profile</string>
+              <key>PayloadOrganization</key>
+              <string>Smart School — Mr. Hisham Elmasry</string>
+              <key>PayloadRemovalDisallowed</key>
+              <false/>
+              <key>PayloadType</key>
+              <string>Configuration</string>
+              <key>PayloadUUID</key>
+              <string>{profile_uuid}</string>
+              <key>PayloadVersion</key>
+              <integer>1</integer>
+          </dict>
+          </plist>
+          '''
+          with open("www/Install_Year7_Math_iOS.mobileconfig", "w", encoding="utf-8") as out:
+              out.write(mobileconfig)
+          print("Generated mobileconfig for:", app_url)
+          PYEOF
+
+      - name: Upload mobileconfig Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Year7-Term1-Math-iOS-Profile
+          path: www/Install_Year7_Math_iOS.mobileconfig
+          retention-days: 30
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './www'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,71 @@
+name: Build iOS App (.ipa)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Add Capacitor iOS platform
+        run: |
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          fi
+
+      - name: Inject custom 1024x1024 App Icon & Info.plist settings
+        run: |
+          APPICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+          if [ -f "assets/AppIcon-1024.png" ] && [ -d "$APPICON_DIR" ]; then
+            cp assets/AppIcon-1024.png "$APPICON_DIR/AppIcon-512@2x.png"
+          fi
+          PLIST="ios/App/App/Info.plist"
+          if [ -f "$PLIST" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Y7 Math T1" "$PLIST" ||             /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Y7 Math T1" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.0" "$PLIST" || true
+          fi
+
+      - name: Sync web assets to iOS project
+        run: npx cap sync ios
+
+      - name: Build Unsigned Release iOS App (.app)
+        run: |
+          cd ios/App
+          if [ -d "App.xcworkspace" ]; then
+            xcodebuild               -workspace App.xcworkspace               -scheme App               -configuration Release               -sdk iphoneos               -derivedDataPath build               CODE_SIGNING_ALLOWED=NO               CODE_SIGNING_REQUIRED=NO               CODE_SIGN_IDENTITY=""               clean build
+          else
+            xcodebuild               -project App.xcodeproj               -scheme App               -configuration Release               -sdk iphoneos               -derivedDataPath build               CODE_SIGNING_ALLOWED=NO               CODE_SIGNING_REQUIRED=NO               CODE_SIGN_IDENTITY=""               clean build
+          fi
+
+      - name: Package .ipa file
+        run: |
+          APP_PATH=$(find ios/App/build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 2 | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Error: Could not find built .app bundle"
+            exit 1
+          fi
+          mkdir -p output/Payload
+          cp -r "$APP_PATH" output/Payload/
+          cd output
+          zip -r -y Year7_Term1_Math_iOS_Unsigned.ipa Payload
+          ls -lh Year7_Term1_Math_iOS_Unsigned.ipa
+
+      - name: Upload iOS .ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Year7-Term1-Math-iOS-IPA
+          path: output/Year7_Term1_Math_iOS_Unsigned.ipa
+          retention-days: 30

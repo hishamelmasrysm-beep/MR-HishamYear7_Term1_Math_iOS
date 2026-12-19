@@ -1,0 +1,30 @@
+{
+  "name": "Smart School — Year 7 Term 1 Math (2026–2027)",
+  "short_name": "Y7 Math T1",
+  "description": "Complete Offline Year 7 Term 1 Mathematics App: 23 Directorate & Al-Azhar Exams, Final Revision, School Booklet, MOE Student's Book, Assessments Book & El-Moasser Guide by Mr. Hisham Elmasry.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#1e3a8a",
+  "lang": "en",
+  "categories": [
+    "education",
+    "books"
+  ],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
